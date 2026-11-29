@@ -164,13 +164,17 @@ am startservice -n com.google.wifisetup/.WifiSetupService -a WifiSetupService.Co
 
 ## Casting Helper
 
-Setup adds [Casting Helper](https://github.com/TRusselo/kiosk-satellite-casting-helper)
+Setup adds [Casting Helper](https://github.com/TRusselo/kiosk-satellite-casting-helper), a Kiosk Satellite
+plugin: phones and computers on the same network see the clock in their apps' cast button, and video and music
+play full screen over the dashboard. Its settings are in Kiosk Satellite, under Plugin Manager.
+
+The tool installs it from its GitHub repository, so Kiosk Satellite takes the newest release and offers each
+update later on the plugin's row (**New version**). If that fails, the tool falls back to the self-hosted ZIP
 ([download](https://gitlab.tiered.top/api/v4/projects/3/packages/generic/casting-helper/latest/casting-helper.zip)),
-a Kiosk Satellite plugin: phones and computers on the same network see the clock in their apps' cast button,
-and video and music play full screen over the dashboard. Its settings are in Kiosk Satellite, under Plugin
-Manager. The tool downloads its newest release with the other tools; if that download fails, setup goes on
-without it, without a word. If the install fails, the tool says so in one line, and you can install the ZIP it
-names yourself: Plugin Manager, Install from ZIP.
+which it downloads with the other tools; a copy installed that way gets no updates. If the ZIP download fails
+too, setup goes on without it, without a word. If the install fails, the tool says so in one line, and you can
+install the ZIP it names yourself: Plugin Manager, Install from ZIP. Clocks set up earlier: the
+[README's install button](../README.md#extra-casting-to-the-clock).
 
 - **The clock isn't offered as a cast target?** Restart the clock once.
 - A computer's browser finds the clock reliably. From phones it can come and go: that's being worked on in

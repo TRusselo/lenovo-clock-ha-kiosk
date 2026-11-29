@@ -341,14 +341,24 @@ volume keys change the volume (Lenovo's Things app handles both).
 
 ## 18. `casting-helper`: Casting Helper plugin
 
-[Casting Helper](https://gitlab.tiered.top/api/v4/projects/3/packages/generic/casting-helper/latest/casting-helper.zip)
-is a Kiosk Satellite plugin that lets phones and computers cast video and music to the clock. The tool downloads
-the newest release with its other tools. If that download fails, the step is skipped without a word.
+[Casting Helper](https://github.com/TRusselo/kiosk-satellite-casting-helper) is a Kiosk Satellite plugin that
+lets phones and computers cast video and music to the clock.
+
+**GitHub first:** signed in as below, `setPluginsEnabled`, `previewPluginRepository` with
+`https://github.com/TRusselo/kiosk-satellite-casting-helper`, `installPluginRepository` (trusted) with the
+preview's `previewId`, then `enablePlugin`, as in step 19. Kiosk Satellite takes the newest release and checks it
+for updates later. A copy already installed from the repository and switched on is left alone.
+
+**Fallback, if that fails:** the self-hosted
+[ZIP](https://gitlab.tiered.top/api/v4/projects/3/packages/generic/casting-helper/latest/casting-helper.zip),
+which the tool downloads with its other tools. A ZIP install gets no update checks. If that download fails, the
+fallback is skipped without a word.
 
 Kiosk Satellite installs a plugin only through its remote API, signed in. With root, the tool reads the secret
 Kiosk Satellite signs its logins with (`flutter.ks.secret.remote_auth` in
 `/data/data/me.jxl.kiosk_satellite/shared_prefs/FlutterSharedPreferences.xml`), signs a 10-minute token, and
-calls `setPluginsEnabled`, `installPlugin` (trusted) and `enablePlugin` on `http://<clock-ip>:2324/api/commands/`.
+calls the remote API on `http://<clock-ip>:2324/api/commands/`; the fallback calls `setPluginsEnabled`,
+`installPlugin` (trusted) and `enablePlugin`.
 No admin password is asked. If the install fails, the tool says so in one line and setup goes on: install the ZIP
 by hand in **Plugin Manager > Install from ZIP**.
 
@@ -365,7 +375,7 @@ Satellite gesture triggers, and can turn the screen when the clock is stood on i
    Magisk's Superuser tab would: `magisk --sqlite "INSERT OR REPLACE INTO policies
    (uid,policy,until,logging,notification) VALUES(<uid>,2,0,1,1)"`. By hand: Magisk, Superuser, + (add), Kiosk
    Satellite.
-2. Install it from its repository, signed in to the remote API as in step 18: `setPluginsEnabled`,
+2. Install it from its repository, signed in to the remote API as in step 18, the same calls as Casting Helper's: `setPluginsEnabled`,
    `previewPluginRepository` with `https://github.com/TRusselo/lenovo-clock-touch`, `installPluginRepository`
    (trusted) with the preview's `previewId`, then `enablePlugin`. Kiosk Satellite downloads the repository's
    newest release and checks its SHA-256 itself, so nothing is downloaded on the computer. Only a repository
