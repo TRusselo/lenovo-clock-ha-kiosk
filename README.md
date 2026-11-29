@@ -45,6 +45,7 @@ The tool checks the model over Wi-Fi before it changes anything there, and refus
 | Music | Cast | Music Assistant (Sendspin), volume buttons work; cast to it with [Casting Helper](docs/GUIDE.md#casting-helper) |
 | Clock | Wrong after DST rule changes | Current time zone data installed; dashboards: a fixed-offset zone ([how](docs/TIMEZONES.md)) |
 | Brightness | Automatic | Automatic (light sensor) |
+| Gestures | — | Taps, slams, shakes and tilts run actions, with [Lenovo Clock Touch](#extra-touch-and-motion-gestures) |
 | Keyboard | None | Simple Keyboard, for typing on the screen |
 | Root | No | Magisk |
 | Updates | Google's | Blocked; Kiosk Satellite updates itself |
@@ -158,6 +159,26 @@ More views and screenshots: [the dashboard's repository](https://github.com/TRus
 3. In Kiosk Satellite on the clock, pick the new dashboard.
 
 Options, installing by hand, and questions about the dashboard: [its own repository](https://github.com/TRusselo/lenovo-clock-dashboard).
+
+## Extra: touch and motion gestures
+
+[Lenovo Clock Touch](https://github.com/TRusselo/lenovo-clock-touch) is a Kiosk Satellite plugin that reads the
+clock's accelerometer: single, double and triple taps on the top, a slam, a shake, and laying the clock face
+down or on a side become Kiosk Satellite gesture triggers, and it can turn the screen when the clock is stood on
+a side. Setup installs it, and allows Kiosk Satellite root in Magisk, which the plugin needs.
+
+**Clock set up before setup added it?** Install it with this button, from a browser on the same network as the
+clock. It opens the plugin in your clock's Kiosk Satellite: choose **Trust and install**, then switch it on in
+Plugin Manager. Installed this way, Kiosk Satellite offers each new version by itself.
+
+[![Install in Kiosk Satellite](https://kiosksatellite.com/img/badges/plugin-add.svg)](https://kiosksatellite.com/redirect/plugin/?repository=TRusselo/lenovo-clock-touch)
+
+Link: <https://kiosksatellite.com/redirect/plugin/?repository=TRusselo/lenovo-clock-touch>
+
+Then allow Kiosk Satellite in Magisk (Magisk, Superuser, + (add), Kiosk Satellite): without it, only plain taps
+work. [The plugin's page](https://github.com/TRusselo/lenovo-clock-touch#enabling-root-su) shows how to reach
+Magisk from Kiosk Satellite. Give the gestures actions in Kiosk Satellite: **Settings > Gestures > Add Gesture >
+Plugin Trigger**.
 
 ## How it works
 

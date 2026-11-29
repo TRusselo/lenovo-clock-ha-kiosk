@@ -20,7 +20,7 @@ Every page in one place, in the order you'll need them.
        |-- volume buttons ------>  you: press each one
        |-- Google off, keyboard, Kiosk Satellite (over Wi-Fi)
        |                           you: Kiosk Satellite setup
-       |-- Casting Helper (a Kiosk Satellite plugin)
+       |-- Casting Helper and Lenovo Clock Touch (Kiosk Satellite plugins)
        |-- final check
        v
  3. Keep the backup zip            Home Assistant dashboard
@@ -99,6 +99,7 @@ start it.
 - [Changing the Wi-Fi](#changing-the-clocks-wi-fi): a new network or password, or a fixed address, without
   setting up again.
 - [Casting Helper](#casting-helper): cast video and music to the clock from a phone or computer.
+- [Lenovo Clock Touch](#lenovo-clock-touch): tap, slam, shake or tilt the clock to run actions.
 - Another backup, at any time: `lck backup --name <a new name>`.
 - To go back to a backup: `lck restore`, explained under "How it works" in the [README](../README.md#how-it-works).
 
@@ -175,6 +176,21 @@ names yourself: Plugin Manager, Install from ZIP.
 - A computer's browser finds the clock reliably. From phones it can come and go: that's being worked on in
   [Casting Helper's own repository](https://github.com/TRusselo/kiosk-satellite-casting-helper), which is also
   where its updates are, for this clock or other Kiosk Satellite devices.
+
+## Lenovo Clock Touch
+
+Setup adds [Lenovo Clock Touch](https://github.com/TRusselo/lenovo-clock-touch), a Kiosk Satellite plugin that
+reads the clock's accelerometer: single, double and triple taps on the top, a slam (pick the clock up and bring
+it down), a shake, and laying it face down or on a side become Kiosk Satellite gesture triggers. Give them
+actions in Kiosk Satellite: **Settings > Gestures > Add Gesture > Plugin Trigger**. It can also turn the screen
+to portrait when the clock is stood on a side. Its settings are in Kiosk Satellite, under Plugin Manager.
+
+The tool installs it from its repository, so Kiosk Satellite takes the newest release, and offers each update
+later on the plugin's row (**New version**). The tool also allows Kiosk Satellite in Magisk, which the plugin
+needs for everything but plain taps. If the install fails, the tool says so in one line and setup goes on.
+
+**Clock set up before Lenovo Clock Touch was in setup?** Install it with the button in the
+[README](../README.md#extra-touch-and-motion-gestures).
 
 ## Copying text from the terminal
 
