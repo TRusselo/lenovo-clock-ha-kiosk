@@ -314,7 +314,7 @@ def test_steps_are_in_the_manuals_order():
     names = [s.name for s in plan.setup_steps()]
     assert names == ["prerequisites", "backup", "unlock", "images", "userdata", "misc", "flash", "connect",
                      "root", "volume-keys", "timezone", "tzdata", "degoogle", "keyboard", "kiosk-install", "kiosk-grants", "kiosk-settings",
-                     "casting-helper",
+                     "casting-helper", "clock-touch",
                      "verify"]
 
 

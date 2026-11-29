@@ -13,6 +13,7 @@ from lck.kiosk import GrantsStep, InstallStep, SettingsStep, fetch_apk, is_devic
 from lck.modes import detect
 from lck.plugin import PluginStep
 from lck.root import RootStep
+from lck.touch import TouchStep
 from lck.runner import Tools, platform_arch, platform_id
 from lck.steps import Step
 from lck.tzdata import TimezoneStep, TzdataStep
@@ -158,5 +159,5 @@ def setup_steps() -> list[Step]:
     return [
         PrerequisitesStep(), BackupStep(), UnlockStep(), ImagesStep(), UserdataStep(), MiscStep(),
         FlashStep(), ConnectStep(), RootStep(), VolumeKeysStep(), TimezoneStep(), TzdataStep(), DegoogleStep(), KeyboardStep(), InstallStep(), GrantsStep(),
-        SettingsStep(), PluginStep(), VerifyStep(),
+        SettingsStep(), PluginStep(), TouchStep(), VerifyStep(),
     ]

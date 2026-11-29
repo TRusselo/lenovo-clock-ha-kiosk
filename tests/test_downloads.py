@@ -36,8 +36,10 @@ class RangeHandler(SimpleHTTPRequestHandler):
         body = data[start:]
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        # Counted before the write: the client can finish reading, and the test assert, before this
+        # server thread runs again (CI saw sent == 0 on PR 8).
         RangeHandler.sent += len(body)
+        self.wfile.write(body)
 
 
 @pytest.fixture

@@ -354,7 +354,31 @@ by hand in **Plugin Manager > Install from ZIP**.
 
 **Check:** Plugin Manager lists Casting Helper, switched on; a phone's cast button shows the clock.
 
-## 19. `verify`: final check
+## 19. `clock-touch`: Lenovo Clock Touch plugin
+
+[Lenovo Clock Touch](https://github.com/TRusselo/lenovo-clock-touch) is a Kiosk Satellite plugin that turns taps,
+slams, shakes and positions (face down, left side, right side) read from the clock's accelerometer into Kiosk
+Satellite gesture triggers, and can turn the screen when the clock is stood on its side.
+
+1. Allow Kiosk Satellite in Magisk, for good: the plugin's root helper runs `su` from Kiosk Satellite. The tool
+   reads Kiosk Satellite's uid (`stat -c %u /data/data/me.jxl.kiosk_satellite`, as root) and writes the row
+   Magisk's Superuser tab would: `magisk --sqlite "INSERT OR REPLACE INTO policies
+   (uid,policy,until,logging,notification) VALUES(<uid>,2,0,1,1)"`. By hand: Magisk, Superuser, + (add), Kiosk
+   Satellite.
+2. Install it from its repository, signed in to the remote API as in step 18: `setPluginsEnabled`,
+   `previewPluginRepository` with `https://github.com/TRusselo/lenovo-clock-touch`, `installPluginRepository`
+   (trusted) with the preview's `previewId`, then `enablePlugin`. Kiosk Satellite downloads the repository's
+   newest release and checks its SHA-256 itself, so nothing is downloaded on the computer. Only a repository
+   install gets Kiosk Satellite's update checks: a ZIP install never does.
+
+If either fails, the tool says so in one line and setup goes on. By hand: open
+<https://kiosksatellite.com/redirect/plugin/?repository=TRusselo/lenovo-clock-touch> and choose **Trust and
+install**.
+
+**Check:** `magisk --sqlite "SELECT policy FROM policies WHERE uid=<uid>"` (as root) says `policy=2`; Plugin
+Manager lists Lenovo Clock Touch, switched on, and its settings page shows taps in the Tap Tester.
+
+## 20. `verify`: final check
 
 **Check:** slot `_a`, channel `none-channel`, Kiosk Satellite is device owner, Cast isn't running and Lenovo's
 Things app is.

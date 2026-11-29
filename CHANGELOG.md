@@ -4,6 +4,12 @@ What changed for people converting a clock. Newest first.
 
 ## Unreleased
 
+- **Lenovo Clock Touch.** Setup now adds the [Lenovo Clock Touch](https://github.com/TRusselo/lenovo-clock-touch)
+  plugin after Casting Helper: taps, slams, shakes and positions become Kiosk Satellite gesture triggers. It's
+  installed from its repository, so it's always the newest release and Kiosk Satellite offers its updates, and
+  setup allows Kiosk Satellite root in Magisk, which the plugin needs. Clocks set up earlier: the README's
+  [install button](README.md#extra-touch-and-motion-gestures).
+
 Docs only, from the issues so far:
 - The README and the Windows and Mac guides say testers have converted clocks on all three systems, and that
   Home Assistant voice works.
