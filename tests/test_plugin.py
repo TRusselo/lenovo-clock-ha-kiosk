@@ -42,8 +42,9 @@ def _zip(manifest=MANIFEST, jar=True) -> bytes:
 class _Http:
     """requests, faked: the download, and Kiosk Satellite's remote API."""
 
-    def __init__(self, zip_bytes=None, fail=False, installed=(), api_down=False):
+    def __init__(self, zip_bytes=None, fail=False, installed=(), api_down=False, repo_fail=False):
         self.zip_bytes, self.fail, self.installed, self.api_down = zip_bytes, fail, list(installed), api_down
+        self.repo_fail = repo_fail
         self.calls = []
 
     def get(self, url, timeout=None, **kw):
@@ -59,10 +60,17 @@ class _Http:
         name = url.rsplit("/", 1)[-1]
         if name == "listPlugins":
             return _Resp(200, {"ok": True, "data": self.installed})
+        if name == "previewPluginRepository":
+            if self.repo_fail:
+                return _Resp(200, {"ok": False, "error": "HTTP 403 from api.github.com"})
+            return _Resp(200, {"ok": True, "data": {"previewId": "tok", "manifest": dict(MANIFEST, version="0.3.7")}})
+        if name == "installPluginRepository":
+            self.installed = [dict(MANIFEST, version="0.3.7", enabled=False,
+                                   source={"repository": plugin.REPO.lower()})]
         if name == "installPlugin":
             self.installed = [dict(MANIFEST, enabled=False)]
         if name == "enablePlugin":
-            self.installed = [dict(MANIFEST, enabled=True, running=True)]
+            self.installed = [dict(self.installed[0], enabled=True, running=True)]
         return _Resp(200, {"ok": True, "data": self.installed})
 
 
@@ -123,14 +131,45 @@ def test_the_token_is_signed_as_kiosk_satellite_signs_its_logins():
 
 # --- the install -----------------------------------------------------------------
 
-def test_the_helper_is_installed_trusted_and_switched_on(tmp_path):
+def _posts(http):
+    return [u.rsplit("/", 1)[-1] for m, u, j, h in http.calls if m == "POST"]
+
+
+def test_github_first_installed_from_its_repository_so_updates_work(tmp_path):
     http = _Http(_zip())
+    c = _ctx(tmp_path, http)
+    plugin.PluginStep().run(c)
+    assert _posts(http) == ["listPlugins", "setPluginsEnabled", "previewPluginRepository",
+                            "installPluginRepository", "enablePlugin"]
+    calls = {u.rsplit("/", 1)[-1]: j for m, u, j, h in http.calls if m == "POST"}
+    assert calls["previewPluginRepository"] == {"url": "https://github.com/TRusselo/kiosk-satellite-casting-helper"}
+    assert calls["installPluginRepository"] == {"previewId": "tok", "trusted": True}
+    assert not [1 for m, *_ in http.calls if m == "GET"]          # no ZIP download needed
+    assert any(l.startswith("[ok]") and "Casting Helper 0.3.7" in l for l in c.ui.lines)
+
+
+def test_a_repository_install_already_on_is_left_alone(tmp_path):
+    http = _Http(_zip(), installed=[dict(MANIFEST, enabled=True, source={"repository": plugin.REPO})])
+    c = _ctx(tmp_path, http)
+    plugin.PluginStep().run(c)
+    assert _posts(http) == ["listPlugins"]
+
+
+@pytest.mark.parametrize("source", [{"repository": "https://github.com/x/y"}, '{"repository": "https://github.com/x/y"}'])
+def test_from_repo_reads_the_source_as_a_map_or_json(source):
+    assert plugin.from_repo({"source": source})
+    assert not plugin.from_repo({}) and not plugin.from_repo({"source": "nope"})
+
+
+def test_github_failing_falls_back_to_the_zip(tmp_path):
+    http = _Http(_zip(), repo_fail=True)
     c = _ctx(tmp_path, http)
     plugin.fetch(c)
     plugin.PluginStep().run(c)
     posts = [(u.rsplit("/", 1)[-1], j) for m, u, j, h in http.calls if m == "POST"]
     names = [n for n, _ in posts]
-    assert names == ["listPlugins", "setPluginsEnabled", "installPlugin", "enablePlugin"]
+    assert names == ["listPlugins", "setPluginsEnabled", "previewPluginRepository",
+                     "setPluginsEnabled", "installPlugin", "enablePlugin"]
     install = dict(posts)["installPlugin"]
     assert install["trusted"] is True and base64.b64decode(install["data"]) == _zip()
     assert dict(posts)["enablePlugin"] == {"id": "casting-helper"}
@@ -141,20 +180,20 @@ def test_the_helper_is_installed_trusted_and_switched_on(tmp_path):
     assert not any("c2VjcmV0" in " ".join(call) or "Bearer" in " ".join(call) for call in c.runner.calls)
 
 
-def test_the_same_version_already_on_is_left_alone(tmp_path):
-    http = _Http(_zip(), installed=[dict(MANIFEST, enabled=True, running=True)])
+def test_the_same_zip_version_already_on_is_left_alone(tmp_path):
+    http = _Http(_zip(), installed=[dict(MANIFEST, enabled=True, running=True)], repo_fail=True)
     c = _ctx(tmp_path, http)
     plugin.fetch(c)
     plugin.PluginStep().run(c)
-    assert [u.rsplit("/", 1)[-1] for m, u, j, h in http.calls if m == "POST"] == ["listPlugins"]
+    assert _posts(http) == ["listPlugins", "setPluginsEnabled", "previewPluginRepository"]
 
 
-def test_no_download_means_no_install_and_no_word(tmp_path):
-    http = _Http(fail=True)
+def test_github_and_the_zip_both_failing_mean_no_install_and_no_word(tmp_path):
+    http = _Http(fail=True, repo_fail=True)
     c = _ctx(tmp_path, http)
     plugin.PluginStep().run(c)                    # tries the download once more, silently
-    assert not [1 for m, *_ in http.calls if m == "POST"]
-    assert not c.ui.lines
+    assert "installPlugin" not in _posts(http) and "installPluginRepository" not in _posts(http)
+    assert not [l for l in c.ui.lines if not l.startswith("[busy]")]
 
 
 @pytest.mark.parametrize("http, prefs", [(_Http(_zip(), api_down=True), PREFS),

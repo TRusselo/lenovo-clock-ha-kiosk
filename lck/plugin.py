@@ -1,7 +1,13 @@
 """Casting Helper, a Kiosk Satellite plugin: cast video and music to the clock from phones and computers.
 
-Downloaded with the other tools, newest release each run. A download that fails, or isn't a Kiosk Satellite
-plugin, is silent: nothing is said, and nothing is installed. Not pinned to a checksum like the manifest's
+Installed from its GitHub repository first, through Kiosk Satellite's own repository install, the way Lenovo
+Clock Touch is (install_from_repo below): Kiosk Satellite takes the newest release, checks its SHA-256, and offers
+its updates later, which it does only for repository installs. If that fails (GitHub down or limiting the clock's
+network, or a ZIP copy already installed, which a repository install can't replace), the self-hosted ZIP is the
+fallback, installed as before.
+
+The ZIP is downloaded with the other tools, newest release each run. A download that fails, or isn't a Kiosk
+Satellite plugin, is silent: nothing is said, and the fallback has nothing to install. Not pinned to a checksum like the manifest's
 downloads: the address always serves the newest release, and Kiosk Satellite checks the package itself.
 
 Kiosk Satellite installs a plugin ZIP only through its remote API, signed in. Its tokens are HMAC-SHA256 over
@@ -28,6 +34,7 @@ from pathlib import Path
 from lck import clock
 from lck.steps import Step
 
+REPO = "https://github.com/TRusselo/kiosk-satellite-casting-helper"
 URL = "https://gitlab.tiered.top/api/v4/projects/3/packages/generic/casting-helper/latest/casting-helper.zip"
 ID = "casting-helper"
 NAME = "Casting Helper"
@@ -119,17 +126,35 @@ class _Api:
         return body.get("data")
 
 
+def from_repo(p: dict) -> bool:
+    """An installed plugin, as listPlugins lists it, that Kiosk Satellite installed from a repository (and so
+    checks for updates)."""
+    src = p.get("source")
+    if isinstance(src, str):
+        try:
+            src = json.loads(src)
+        except ValueError:
+            return False
+    return isinstance(src, dict) and isinstance(src.get("repository"), str)
+
+
+def install_from_repo(api, repo: str, plugin_id: str) -> str:
+    """Install `repo`'s newest release through Kiosk Satellite's repository install, trusted. Returns its
+    version. Raises when the repository doesn't offer `plugin_id`, or Kiosk Satellite refuses."""
+    preview = api("previewPluginRepository", {"url": repo}) or {}
+    manifest = preview.get("manifest") or {}
+    if manifest.get("id") != plugin_id or not preview.get("previewId"):
+        raise RuntimeError("its repository didn't offer the plugin")
+    api("installPluginRepository", {"previewId": preview["previewId"], "trusted": True})
+    return manifest.get("version", "")
+
+
 class PluginStep(Step):
     name = "casting-helper"
     title = "Add Casting Helper to Kiosk Satellite"
     recover = staticmethod(clock.recover_if_lost)   # lost the clock: wait, then start again
 
     def run(self, ctx) -> None:
-        zip_path = cached(ctx) or fetch(ctx)
-        if zip_path is None:
-            return                     # no download: nothing to install, nothing to say
-        data = zip_path.read_bytes()
-        version = manifest_of(data).get("version", "")
         try:
             clock.require_clock(ctx)
             secret = _secret(ctx)
@@ -137,6 +162,36 @@ class PluginStep(Step):
                 raise RuntimeError("Kiosk Satellite's remote admin isn't set up")
             api = _Api(ctx, secret)
             mine = [p for p in api("listPlugins") or [] if p.get("id") == ID]
+        except Exception as e:
+            api, mine, err = None, None, e
+        else:
+            err = None
+        if api is not None:
+            if mine and mine[0].get("enabled") and from_repo(mine[0]):
+                ctx.ui.say(f"{NAME} {mine[0].get('version', '')} is already in Kiosk Satellite, and on.")
+                return
+            try:
+                with ctx.ui.busy(f"Adding {NAME} to Kiosk Satellite, from its newest release on GitHub"):
+                    api("setPluginsEnabled", {"enabled": True})
+                    version = install_from_repo(api, REPO, ID)
+                    api("enablePlugin", {"id": ID})
+                ctx.ui.ok(f"{NAME} {version} is in Kiosk Satellite, and on: cast to the clock from a phone or "
+                          "computer on the same network. Kiosk Satellite offers its updates.")
+                return
+            except Exception as e:
+                log.info("Casting Helper: GitHub install failed (%s: %s); trying the ZIP", type(e).__name__, e)
+        self._from_zip(ctx, api, mine, err)
+
+    def _from_zip(self, ctx, api, mine, err) -> None:
+        """The fallback: the self-hosted ZIP, as setup installed it before Casting Helper was on GitHub."""
+        zip_path = cached(ctx) or fetch(ctx)
+        if zip_path is None:
+            return                     # no download: nothing to install, nothing to say
+        data = zip_path.read_bytes()
+        version = manifest_of(data).get("version", "")
+        try:
+            if api is None:
+                raise err
             if mine and mine[0].get("version") == version and mine[0].get("enabled"):
                 ctx.ui.say(f"{NAME} {version} is already in Kiosk Satellite, and on.")
                 return

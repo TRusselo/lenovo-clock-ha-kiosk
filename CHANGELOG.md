@@ -4,6 +4,10 @@ What changed for people converting a clock. Newest first.
 
 ## Unreleased
 
+- **Casting Helper from GitHub.** Setup now installs [Casting Helper](https://github.com/TRusselo/kiosk-satellite-casting-helper)
+  from its GitHub repository, like Lenovo Clock Touch, so Kiosk Satellite offers its updates. If that fails, it
+  falls back to the self-hosted ZIP, as before. Clocks set up earlier: the README's
+  [install button](README.md#extra-casting-to-the-clock).
 - **Lenovo Clock Touch.** Setup now adds the [Lenovo Clock Touch](https://github.com/TRusselo/lenovo-clock-touch)
   plugin after Casting Helper: taps, slams, shakes and positions become Kiosk Satellite gesture triggers. It's
   installed from its repository, so it's always the newest release and Kiosk Satellite offers its updates, and

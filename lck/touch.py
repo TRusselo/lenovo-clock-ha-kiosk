@@ -20,7 +20,7 @@ import re
 
 from lck import clock
 from lck.kiosk import PKG
-from lck.plugin import _Api, _secret, _why
+from lck.plugin import _Api, _secret, _why, install_from_repo
 from lck.steps import Step
 
 REPO = "https://github.com/TRusselo/lenovo-clock-touch"
@@ -82,11 +82,7 @@ class TouchStep(Step):
             with ctx.ui.busy(f"Adding {NAME} to Kiosk Satellite, from its newest release"):
                 api("setPluginsEnabled", {"enabled": True})
                 if not mine:
-                    preview = api("previewPluginRepository", {"url": REPO}) or {}
-                    if (preview.get("manifest") or {}).get("id") != ID or not preview.get("previewId"):
-                        raise RuntimeError("its repository didn't offer the plugin")
-                    api("installPluginRepository", {"previewId": preview["previewId"], "trusted": True})
-                    version = preview["manifest"].get("version", "")
+                    version = install_from_repo(api, REPO, ID)
                 else:
                     version = mine[0].get("version", "")
                 api("enablePlugin", {"id": ID})

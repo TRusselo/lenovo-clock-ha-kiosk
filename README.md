@@ -42,7 +42,7 @@ The tool checks the model over Wi-Fi before it changes anything there, and refus
 |---|---|---|
 | Screen | Google's clock face | Your Home Assistant dashboard, with [one made for this screen](https://github.com/TRusselo/lenovo-clock-dashboard) (HACS) |
 | Assistant | Google, in the cloud | Home Assistant voice, through Kiosk Satellite. Google's is off |
-| Music | Cast | Music Assistant (Sendspin), volume buttons work; cast to it with [Casting Helper](docs/GUIDE.md#casting-helper) |
+| Music | Cast | Music Assistant (Sendspin), volume buttons work; cast to it with [Casting Helper](#extra-casting-to-the-clock) |
 | Clock | Wrong after DST rule changes | Current time zone data installed; dashboards: a fixed-offset zone ([how](docs/TIMEZONES.md)) |
 | Brightness | Automatic | Automatic (light sensor) |
 | Gestures | — | Taps, slams, shakes and tilts run actions, with [Lenovo Clock Touch](#extra-touch-and-motion-gestures) |
@@ -159,6 +159,23 @@ More views and screenshots: [the dashboard's repository](https://github.com/TRus
 3. In Kiosk Satellite on the clock, pick the new dashboard.
 
 Options, installing by hand, and questions about the dashboard: [its own repository](https://github.com/TRusselo/lenovo-clock-dashboard).
+
+## Extra: casting to the clock
+
+[Casting Helper](https://github.com/TRusselo/kiosk-satellite-casting-helper) is a Kiosk Satellite plugin: phones
+and computers on the same network see the clock in their apps' cast button, and video and music play full screen
+over the dashboard. Setup installs it.
+
+**Clock set up before setup installed it from GitHub?** Install it with this button, from a browser on the same
+network as the clock, and choose **Trust and install**. Installed this way, Kiosk Satellite offers each new
+version by itself. A copy that setup installed as a ZIP gets no updates, and Kiosk Satellite can't replace it from
+the button: uninstall it in Plugin Manager first (that deletes its settings).
+
+[![Install in Kiosk Satellite](https://kiosksatellite.com/img/badges/plugin-add.svg)](https://kiosksatellite.com/redirect/plugin/?repository=TRusselo/kiosk-satellite-casting-helper)
+
+Link: <https://kiosksatellite.com/redirect/plugin/?repository=TRusselo/kiosk-satellite-casting-helper>
+
+More: [Casting Helper in the guide](docs/GUIDE.md#casting-helper).
 
 ## Extra: touch and motion gestures
 
