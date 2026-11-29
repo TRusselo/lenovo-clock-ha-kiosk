@@ -62,6 +62,10 @@ You need a **USB A-to-A cable**: a full-size USB-A plug at both ends, wired stra
 or "bridge" cable, with a box or chip in the middle, won't work.
 
 - **USB 2 or USB 3** both work. The clock uses only the USB 2 wires for data.
+- **Nothing modified:** no OTG adapter and no rewired pins, as some other guides for this clock ask for. Just a
+  plain cable, wired straight through.
+- **Short and well made.** A long or patched-together cable can connect and then fail when the backup speeds up
+  (it stays at 0%). One tester's backup went through as soon as they swapped one out.
 - **Bonus, not covered here:** on the clock, the pins a USB 3 plug adds are wired to a low-voltage serial console
   (UART: 1.8 V, 921600 baud in [untocodes' notes](https://github.com/untocodes/lenovo-cube-hacking)). Cut open a
   USB 3 cable, peel out those extra wires, and they can go to a matching UART adapter. Check the voltage before
@@ -159,12 +163,18 @@ am startservice -n com.google.wifisetup/.WifiSetupService -a WifiSetupService.Co
 
 ## Casting Helper
 
-Setup adds [Casting Helper](https://gitlab.tiered.top/api/v4/projects/3/packages/generic/casting-helper/latest/casting-helper.zip),
+Setup adds [Casting Helper](https://github.com/TRusselo/kiosk-satellite-casting-helper)
+([download](https://gitlab.tiered.top/api/v4/projects/3/packages/generic/casting-helper/latest/casting-helper.zip)),
 a Kiosk Satellite plugin: phones and computers on the same network see the clock in their apps' cast button,
 and video and music play full screen over the dashboard. Its settings are in Kiosk Satellite, under Plugin
 Manager. The tool downloads its newest release with the other tools; if that download fails, setup goes on
 without it, without a word. If the install fails, the tool says so in one line, and you can install the ZIP it
 names yourself: Plugin Manager, Install from ZIP.
+
+- **The clock isn't offered as a cast target?** Restart the clock once.
+- A computer's browser finds the clock reliably. From phones it can come and go: that's being worked on in
+  [Casting Helper's own repository](https://github.com/TRusselo/kiosk-satellite-casting-helper), which is also
+  where its updates are, for this clock or other Kiosk Satellite devices.
 
 ## Copying text from the terminal
 

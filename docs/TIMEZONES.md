@@ -22,8 +22,9 @@ During setup, after rooting the clock, it:
 
 Android itself and Kiosk Satellite's clock then follow today's rules for your real zone. The same file was tested
 on the Smart Display (Android Things 8.1, like the clock), where the C library, Java and Kiosk Satellite all
-followed it. **On the clock it's untested so far:** if the tool says the clock still reads its old copy, please
-report it, and use a fixed-offset zone (below) meanwhile.
+followed it. Testers' clocks have read the new data too (2026f, checked over adb in
+[issue 5](https://github.com/TRusselo/lenovo-clock-ha-kiosk/issues/5)). If the tool says the clock still reads
+its old copy, please report it, and use a fixed-offset zone (below) meanwhile.
 
 The dashboard's browser ignores all this: it has its own copy of the rules. See
 [Dashboards](#dashboards-can-still-be-an-hour-off).

@@ -64,6 +64,8 @@ come back after that switch, the tool stops after about a minute and a half and 
 - **Windows:** the clock's high-speed mode has no driver. Give it WinUSB with Zadig, as [above](#windows).
 - **Linux and macOS:** some USB ports can't take the clock in that mode. Plug the clock into a **USB 2.0 hub** (or
   a USB 2.0 port) instead of straight into the computer, unplug the clock's power, and run the same command again.
+- **Any computer:** try a short, well-made cable. A long or patched-together one can get this far and no further
+  (on one tester's Linux PC a hub didn't help, a better cable did).
 
 Nothing is written to the clock before this point.
 

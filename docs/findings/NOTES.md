@@ -78,8 +78,14 @@ Evidence labels: **Observed** (read on a real clock or its backup), **Reported**
   bind-mounts an empty folder over `/oem/app/com.google.android.apps.mediashell`. After a restart Cast isn't
   listed or running, `sparrow.oem` runs, about 257 MB RAM free. Again in run 3. It's the only thing seen to keep
   Cast off on every try, so the tool uses it directly, and root comes before the degoogle step.
-- Light sensor and volume keys work under Kiosk Satellite with `sparrow.oem` running: no bootfix needed.
-  Kiosk Satellite comes up rotated wrong; its forced-landscape setting fixes it. **Observed** (by the person).
+- Light sensor works under Kiosk Satellite with `sparrow.oem` running: no bootfix needed. Kiosk Satellite comes
+  up rotated wrong; its forced-landscape setting fixes it. **Observed** (by the person).
+- **Correction ([issue 2](https://github.com/TRusselo/lenovo-clock-ha-kiosk/issues/2), 2026-11-22): the volume
+  keys don't work on a converted clock.** The earlier "volume keys work" was the manual setup of 2026-11-13, before
+  Cast was hidden; the end-to-end runs never pressed them. `sparrow.oem` reads the two GPIOs but only hands the
+  presses to registered Google listeners, and the one that registers (`com.google.assistant.core`) is disabled.
+  **Observed** (decompiled `sparrow.oem`, and a tester's clock). The tool now installs the Smart Display's VolKeys
+  helper as a Magisk module (step 10 of the [manual](../../devices/cube/README.md)). Tested on several clocks.
 
 ## Time zones
 
