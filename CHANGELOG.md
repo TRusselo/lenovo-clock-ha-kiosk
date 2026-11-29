@@ -2,6 +2,17 @@
 
 What changed for people converting a clock. Newest first.
 
+## Unreleased
+
+Docs only, from the issues so far:
+- The README and the Windows and Mac guides say testers have converted clocks on all three systems, and that
+  Home Assistant voice works.
+- The cable: nothing modified, and a short, good one (a patched-together cable stopped one backup at 0%).
+- Linux: what to try when the backup keeps dropping out.
+- Casting Helper: its own repository, and what to do when the clock isn't offered as a cast target.
+- The findings and time zone pages are corrected: the volume buttons needed the helper, and the time zone data
+  was tested on testers' clocks.
+
 ## 0.1.9 (2026-11-25)
 
 Fixes from the first report of a clock converted on Windows 11 ([issue 5](https://github.com/TRusselo/lenovo-clock-ha-kiosk/issues/5)).

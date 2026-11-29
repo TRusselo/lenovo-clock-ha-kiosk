@@ -81,6 +81,14 @@ Afterwards you can remove the USB rule:
 sudo rm /etc/udev/rules.d/51-lck.rules
 ```
 
+## If the backup keeps dropping out
+
+The tool was built on Linux, and converts the author's clock on Linux every time. But USB differs from one PC to the
+next, so your mileage may vary. On one tester's Linux PC the clock dropped off USB a few seconds into every backup,
+on every port and with two cables, while the same clock and cable worked on Windows and a Mac. If a
+[USB 2.0 hub, another port and a better cable](drivers.md#if-the-backup-stops-at-0) don't help, please
+[open an issue](../../../issues) with the log.
+
 ## If GitHub limits lookups
 
 The tool asks GitHub for the newest Kiosk Satellite. GitHub allows 60 of those an hour, shared by every device on
