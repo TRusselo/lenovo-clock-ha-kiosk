@@ -4,6 +4,10 @@ What changed for people converting a clock. Newest first.
 
 ## Unreleased
 
+- **Cast no longer covers Magisk.** On some clocks Cast's setup screen ("Updating 0%") came back over Magisk
+  within a second, so its buttons couldn't be tapped ([#10](https://github.com/TRusselo/lenovo-clock-ha-kiosk/issues/10)).
+  The root step now disables Cast until the next restart, not only stops it. The degoogle step switches it off
+  for good later, as before.
 - **Casting Helper from GitHub.** Setup now installs [Casting Helper](https://github.com/TRusselo/kiosk-satellite-casting-helper)
   from its GitHub repository, like Lenovo Clock Touch, so Kiosk Satellite offers its updates. If that fails, it
   falls back to the self-hosted ZIP, as before. Clocks set up earlier: the README's
