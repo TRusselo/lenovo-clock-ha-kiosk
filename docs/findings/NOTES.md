@@ -157,6 +157,11 @@ Evidence labels: **Observed** (read on a real clock or its backup), **Reported**
 - On a clock not linked to a Google account, Cast's setup screen (`CastWebContentsActivity`) opens over other apps
   within seconds; `am force-stop com.google.android.apps.mediashell` before opening an app keeps it away.
   **Observed.**
+- On one person's clock (issue 10, Windows), Cast showed "Updating 0%" instead, and came back over Magisk within
+  a second of every force-stop (the tool's watcher retried every few seconds for minutes). `pm disable-user --user 0
+  com.google.android.apps.mediashell`, then a force-stop, kept it away until the next restart. **Observed** by the
+  person; the "Updating 0%" screen was not seen on the clocks tested here, and why it showed there is a **guess**
+  (Google's updates are blocked before root, so a Cast setup that wants an update first never gets one).
 - `settings put system accelerometer_rotation 0` and `user_rotation 1` (adb, no root) turn the whole system to
   landscape, the right way up: Magisk came up landscape for the first time. **Observed.**
 - Google's setup screen shows a line at the top, "Build=…, IP=…, Channel=…", and "Can't connect to Wi-Fi" when the

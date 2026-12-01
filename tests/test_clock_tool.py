@@ -1130,6 +1130,31 @@ def test_the_cast_watcher_does_nothing_once_stopped(tmp_path, monkeypatch):
     assert calls == []
 
 
+def test_cast_is_disabled_not_just_stopped_while_magisk_is_open(tmp_path, monkeypatch):
+    # Issue 10: on a clock whose Cast setup shows "Updating 0%", a force-stop alone lasted under a
+    # second; disabling Cast for user 0 (as the setup step does later anyway) kept Magisk in front.
+    from lck import root
+    calls = []
+    monkeypatch.setattr(root, "front_app", lambda ctx, timeout=None: root.MAGISK_PKG + "/.ui.MainActivity")
+    monkeypatch.setattr(root, "shell", lambda ctx, *a, **k: calls.append(a) or "")
+    root.open_magisk(ctx_for(tmp_path), sleep=lambda s: None)
+    disable = ("pm", "disable-user", "--user", "0", root.CAST_PKG)
+    stop = ("am", "force-stop", root.CAST_PKG)
+    assert disable in calls and stop in calls
+    assert calls.index(disable) < calls.index(stop)
+
+
+def test_the_cast_watcher_disables_cast_too(tmp_path, monkeypatch):
+    import time as _t
+    from lck import root
+    calls = []
+    monkeypatch.setattr(root, "front_app", lambda ctx, timeout=None: root.CAST_PKG + "/.Setup")
+    monkeypatch.setattr(root, "shell", lambda ctx, *a, **k: calls.append(a) or "")
+    with root.keep_magisk_in_front(ctx_for(tmp_path), every=0.01):
+        _t.sleep(0.05)
+    assert ("pm", "disable-user", "--user", "0", root.CAST_PKG) in calls
+
+
 def test_the_wifi_name_and_password_are_checked_apart():
     # Review 9: no fake password to check a name.
     from lck import userdata
