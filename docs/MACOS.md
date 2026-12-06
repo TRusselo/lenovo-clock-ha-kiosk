@@ -20,9 +20,9 @@ in a few lines.
 - Its **round barrel-plug power supply**. The clock runs on that, not on USB.
 - A **USB A-to-A cable**: a full-size USB-A plug at both ends, straight through, no chip in the middle. USB 2 or
   USB 3 both work ([what it looks like](GUIDE.md#the-usb-cable)). It goes into the USB port on the clock's back.
-- The clock **booted and connected to your Wi-Fi** (set it up with the Google Home app if it isn't). The first
-  thing the tool asks is whether it is: type YES, or NO to type your Wi-Fi name and password into the tool later.
-  After the conversion the tool reaches the clock only over Wi-Fi.
+- Optional : The clock **booted and connected to your Wi-Fi** (set it up with the Google Home app if it isn't). The first
+  thing the tool asks is whether it is: type YES if already connected to wifi, or NO to type your Wi-Fi name and password into the tool later, this will also let you set a static IP.
+  Whenever booted, the conversion the tool reaches the clock only over Wi-Fi. USB does not work when booted.
 - About **20 GB free**.
 - **libusb**, for USB. Install [Homebrew](https://brew.sh), then run `brew install libusb`. No drivers are
   needed on a Mac. (The program brings everything else, e2fsprogs included.)
