@@ -45,7 +45,7 @@ The tool checks the model over Wi-Fi before it changes anything there, and refus
 | Music | Cast | Music Assistant (Sendspin), volume buttons work; cast to it with [Casting Helper](#extra-casting-to-the-clock) |
 | Clock | Wrong after DST rule changes | Current time zone data installed; dashboards: a fixed-offset zone ([how](docs/TIMEZONES.md)) |
 | Brightness | Automatic | Automatic (light sensor) |
-| Gestures | — | Taps, slams, shakes and tilts run actions, with [Lenovo Clock Touch](#extra-touch-and-motion-gestures) |
+| Gestures | — | Taps, slams, shakes, cover and tilts run actions, with [Lenovo Clock Touch](#extra-touch-and-motion-gestures) |
 | Keyboard | None | Simple Keyboard, for typing on the screen |
 | Root | No | Magisk |
 | Updates | Google's | Blocked; Kiosk Satellite updates itself |
