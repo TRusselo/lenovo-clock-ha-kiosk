@@ -30,7 +30,7 @@ Smart Display 8, and it looks and works the same way.
 
 |    | Clock | Model | Status |
 |----|-------|-------|--------|
-| ⚠️ | Lenovo Smart Clock (gen 1) | CD-24501F | **Early.** Stock to kiosk dozens of times on the author's clock; testers have converted theirs on Windows, macOS and Linux. [Device notes](devices/cube/README.md) |
+| ✅ | Lenovo Smart Clock (gen 1) | CD-24501F | **Early.** Stock to kiosk dozens of times on the author's clock; testers have converted theirs on Windows, macOS and Linux. [Device notes](devices/cube/README.md) |
 | ❌ | Lenovo Smart Clock 2 | CD-24502F | **Not supported.** Android 10, different firmware. Kiosk Satellite has its own notes for it |
 | ❌ | Lenovo Smart Clock Essential | CD-24503F | **Not supported.** No touchscreen |
 
