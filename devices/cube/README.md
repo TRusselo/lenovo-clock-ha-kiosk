@@ -180,7 +180,9 @@ Magisk patches only `boot_a`; system and verity stay untouched.
    `new-boot.img`. `LEGACYSAR` matters: LK always passes `skip_initramfs`, and Magisk's kernel patch turns it into
    `want_initramfs` so its ramdisk loads.
 2. Flash only `boot_a`: start `python fbmulti.py new-boot.img=boot_a`, then enter fastboot. Power-cycle.
-3. `adb install Magisk-v31.1.apk`, then open it. It shows **Requires Additional Setup**: tap OK; the clock
+3. `adb install Magisk-v31.1.apk`. If Cast's setup screen ("Link Account" or "Updating 0%") keeps covering
+   other apps, take it away first: `adb shell pm disable-user --user 0 com.google.android.apps.mediashell`, then
+   `adb shell am force-stop com.google.android.apps.mediashell` (step 13 disables it for good anyway). Open Magisk. It shows **Requires Additional Setup**: tap OK; the clock
    restarts. Until then `magiskd` rejects every `su`.
 4. Run `adb shell su -c id` once (it's rejected and logged), then in Magisk's **Superuser** tab tap **+**, tick
    **Shell**, and tap the back arrow (top left): Shell is then listed with its switch on. Avoid the Modules tab's file picker: it has no way out on the clock's screen (`adb shell input keyevent

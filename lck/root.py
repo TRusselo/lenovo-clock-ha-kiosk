@@ -135,12 +135,20 @@ def settle(ctx, sleep=time.sleep, quiet: float = 10, limit: float = 90) -> None:
             sleep(2)
 
 
+def stop_cast(ctx, timeout: float = 120) -> None:
+    """Get Cast off the screen. A force-stop alone can last under a second: on a clock whose Cast setup
+    shows "Updating 0%", it came straight back over Magisk (issue 10). Disabled for user 0, it stays off
+    until the next restart. The system step disables it for good later anyway, so nothing is lost."""
+    shell(ctx, "pm", "disable-user", "--user", "0", CAST_PKG, check=False, timeout=timeout)
+    shell(ctx, "am", "force-stop", CAST_PKG, check=False, timeout=timeout)
+
+
 def open_magisk(ctx, tries: int = 3, sleep=time.sleep) -> None:
     """Open the Magisk app on the clock's screen, and check it's in front: right after a restart
     the first launch can be lost or covered (e2e runs 3 and 4)."""
     for _ in range(tries):
         # On a clock not linked to Google, Cast's setup screen keeps opening over Magisk (e2e run 6).
-        shell(ctx, "am", "force-stop", CAST_PKG, check=False)
+        stop_cast(ctx)
         shell(ctx, "monkey", "-p", MAGISK_PKG, "-c", "android.intent.category.LAUNCHER", "1", check=False)
         sleep(3)
         if front_app(ctx).startswith(MAGISK_PKG):
@@ -159,7 +167,7 @@ def keep_magisk_in_front(ctx, every: float = 4.0):
         while not stop.wait(every):
             try:
                 if front_app(ctx, timeout=10).startswith(CAST_PKG) and not stop.is_set():
-                    shell(ctx, "am", "force-stop", CAST_PKG, check=False, timeout=10)
+                    stop_cast(ctx, timeout=10)
                     if not stop.is_set():
                         shell(ctx, "monkey", "-p", MAGISK_PKG, "-c", "android.intent.category.LAUNCHER", "1",
                               check=False, timeout=10)
