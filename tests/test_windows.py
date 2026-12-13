@@ -287,3 +287,63 @@ def test_the_stall_isnt_retried(tmp_path, monkeypatch):
     with pytest.raises(mtk.ReconnectStalled):
         mtk.run_in_brom(c, ["rf a.bin"], cwd=tmp_path, title="t", sleep=lambda s: now.__setitem__(0, now[0] + s))
     assert len(runner.spawned) == 1
+
+
+# --- mtkclient crashes at the high-speed switch (issue 16) -----------------
+
+def test_a_crash_at_the_switch_is_told_apart_from_other_failures():
+    for code in (3221225477, -1073741819):
+        assert mtk.crashed_at_reconnect(code, STALLED)
+    assert not mtk.crashed_at_reconnect(1, STALLED)                   # an ordinary failure
+    assert not mtk.crashed_at_reconnect(3221225477, mtk.CONNECTED)    # crashed, but not at the switch
+    assert not mtk.crashed_at_reconnect(3221225477, STALLED + mtk.RECONNECTED + "\n")
+
+
+def test_noreconnect_goes_where_mtkclient_reads_it():
+    assert mtk.command_line(["rf a.bin"], False) == ["rf", "a.bin"]
+    assert mtk.command_line(["rf a.bin"], True) == ["rf", "a.bin", "--noreconnect"]
+    assert mtk.command_line(["rf a.bin", "r preloader b.bin"], False) == ["multi", "rf a.bin;r preloader b.bin"]
+    assert mtk.command_line(["rf a.bin", "r preloader b.bin"], True) == ["--noreconnect", "multi",
+                                                                        "rf a.bin;r preloader b.bin"]
+
+
+def _crash_then(tmp_path, monkeypatch, procs):
+    monkeypatch.setattr(mtk, "_python", lambda ctx: ["python"])
+    monkeypatch.setattr(mtk, "script", lambda ctx: Path("mtk.py"))
+    monkeypatch.setattr(mtk, "release_stale", lambda *a, **k: False)
+    monkeypatch.setattr(windrivers, "check_brom_driver", lambda *a, **k: None)
+    now = [0.0]
+    monkeypatch.setattr(mtk.time, "monotonic", lambda: now[0])
+    runner = SpawnRunner(procs)
+    ui = FakeUI()
+    c = ctx_for(tmp_path, runner=runner, ui=ui, detect=lambda: [Mode.BROM], platform="win32", log=Logger())
+    return c, runner, ui, (lambda s: now.__setitem__(0, now[0] + s))
+
+
+def test_a_crash_at_the_switch_retries_without_it(tmp_path, monkeypatch):
+    # Issue 16: mtkclient exited with 0xC0000005 right after "Reconnecting to stage2", 7 seconds in, five times.
+    c, runner, ui, sleep = _crash_then(tmp_path, monkeypatch, [FakeProc([True] * 8, 3221225477, STALLED, None),
+                                                               FakeProc([], 0, "Dumped a.bin", None)])
+    mtk.run_in_brom(c, ["rf a.bin", "r preloader b.bin --parttype boot1"], cwd=tmp_path, title="Backing up",
+                    sleep=sleep)
+    first, second = runner.spawned
+    assert "--noreconnect" not in first
+    assert second[second.index("--noreconnect") + 1] == "multi"
+    assert any("[keep]" in l and "high-speed USB" in l and "Nothing was written" in l for l in ui.lines)
+    assert c.state[mtk.SLOW_USB]
+
+
+def test_later_brom_sessions_skip_the_switch_from_the_start(tmp_path, monkeypatch):
+    # The next session (a restore's write, after its read) shouldn't crash once more before going slow.
+    c, runner, ui, sleep = _crash_then(tmp_path, monkeypatch, [FakeProc([], 0, "Dumped a.bin", None)])
+    c.state[mtk.SLOW_USB] = True
+    mtk.run_in_brom(c, ["rf a.bin"], cwd=tmp_path, title="Backing up", sleep=sleep)
+    assert runner.spawned[0][-1] == "--noreconnect"
+
+
+def test_an_ordinary_failure_keeps_high_speed(tmp_path, monkeypatch):
+    c, runner, ui, sleep = _crash_then(tmp_path, monkeypatch, [FakeProc([True] * 8, 1, mtk.CONNECTED, None),
+                                                               FakeProc([], 0, "Dumped a.bin", None)])
+    mtk.run_in_brom(c, ["rf a.bin"], cwd=tmp_path, title="Backing up", sleep=sleep)
+    assert not any("--noreconnect" in p for p in runner.spawned)
+    assert not c.state.get(mtk.SLOW_USB)
