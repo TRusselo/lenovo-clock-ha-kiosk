@@ -132,7 +132,10 @@ Run it from source with your own Python 3.10+: [docs/PYTHON.md](docs/PYTHON.md).
 with the check that proves it worked (agents: start with [AGENTS.md](AGENTS.md)). What was learned about the clock,
 observed versus guessed: [docs/findings/NOTES.md](docs/findings/NOTES.md).
 
-## Extra: a dashboard made for the clock
+## Extra: a dashboard made for the clock 
+
+THE BELOW DASHBOARD IS NO LONGER BEST CHOICE.
+USE THE NEW NATIVE DASHBOARDS IN KIOSK SATELLITE.  MUCH FASTER RESPONSE.
 
 [Lenovo Clock Dashboard](https://github.com/TRusselo/lenovo-clock-dashboard) is a Home Assistant dashboard sized for the clock's 4" screen: a big clock with
 the next alarm and weather, your rooms, the clock's music player, and screen controls. It finds the clock by
