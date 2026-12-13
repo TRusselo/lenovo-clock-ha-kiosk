@@ -67,6 +67,11 @@ come back after that switch, the tool stops after about a minute and a half and 
 - **Any computer:** try a short, well-made cable. A long or patched-together one can get this far and no further
   (on one tester's Linux PC a hub didn't help, a better cable did).
 
+**If mtkclient stops 7 seconds in instead,** right after "Reconnecting to stage2 with higher speed" (issue 16:
+it crashed, with Windows error `0xC0000005` in the log), the tool tries again without the switch, by itself. The
+clock then stays at the slower full-speed USB for every BROM job in that run: it all works, but takes several
+times longer (the whole-disk backup could take 2 to 3 hours; an estimate, not yet timed).
+
 Nothing is written to the clock before this point.
 
 ## macOS

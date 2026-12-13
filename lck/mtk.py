@@ -145,6 +145,33 @@ def reconnect_pending(text: str) -> bool:
     return at >= 0 and RECONNECTED not in text[at:]
 
 
+# Issue 16 (Windows 10, UsbDk on): mtkclient itself crashed at the high-speed switch, 7 seconds in, every try. It
+# exited with 0xC0000005 (an access violation) right after "Reconnecting to stage2 with higher speed". The switch
+# resets the clock's USB, and mtkclient then closes the handle to the device that just left: the likely culprit is
+# libusb's own code (other programs see this crash in libusb_close once their device has gone; not proven here).
+# Another try crashes the same way, but mtkclient's --noreconnect skips the switch: the DA stays at full-speed USB,
+# slower, but with no reset and no close.
+ACCESS_VIOLATION = (0xC0000005, 0xC0000005 - (1 << 32))     # how Windows reports it: unsigned, or signed
+SLOW_USB = "noreconnect"       # ctx.state key: this run keeps every BROM session off high-speed USB
+SLOW_TITLE = " (slow USB: it takes several times longer)"
+SLOW_REASON = ("mtkclient crashed while it switched the clock to high-speed USB, a known problem on some Windows "
+               "PCs. Nothing was written. From now on the tool skips that switch: everything still works, but "
+               "each BROM job takes several times longer (the whole-disk backup could take 2 to 3 hours)")
+
+
+def crashed_at_reconnect(code, text: str) -> bool:
+    """mtkclient died (not a USB error it reported) while switching to high-speed USB."""
+    return code in ACCESS_VIOLATION and reconnect_pending(text)
+
+
+def command_line(commands: list[str], slow: bool) -> list[str]:
+    """mtkclient's arguments. --noreconnect goes where mtkclient reads it: before `multi` (its sub-parser
+    doesn't know the option), after a single command (whose sub-parser would reset it to off otherwise)."""
+    if len(commands) > 1:
+        return (["--noreconnect"] if slow else []) + ["multi", ";".join(commands)]
+    return commands[0].split() + (["--noreconnect"] if slow else [])
+
+
 def assert_safe(command: str) -> None:
     words = command.split()
     if not words:
@@ -234,8 +261,7 @@ def run_in_brom(ctx, commands: list[str], *, cwd: Path, title: str, prompt: str 
     windrivers.check_brom_driver(ctx, ctx.state.get("platform"))   # Windows: UsbDk, before the clock is asked for
     cwd = Path(cwd)
     cwd.mkdir(parents=True, exist_ok=True)
-    args = [*_python(ctx), "-c", MTK_SHIM, script(ctx)]
-    args += ["multi", ";".join(commands)] if len(commands) > 1 else commands[0].split()
+    base = [*_python(ctx), "-c", MTK_SHIM, script(ctx)]
     logger = ctx.state.get("log")
     for attempt in range(1, TRIES + 1):
         # The first try may follow a session that ended normally (restore reads, then writes): its
@@ -246,11 +272,14 @@ def run_in_brom(ctx, commands: list[str], *, cwd: Path, title: str, prompt: str 
         # this time to write" a second time (review of the run 7 fixes).
         steps = BROM_PROMPT if unplugged and message is not STALE else prompt
         log = cwd / "mtk-output.txt"
+        slow = bool(ctx.state.get(SLOW_USB))
+        args = [*base, *command_line(commands, slow)]
         proc = ctx.runner.spawn(args, out_file=log, cwd=cwd, env=helper_env(ctx.paths.cache))
         try:
             ctx.ui.physical(steps)
             ctx.ui.status("waiting for BROM")
-            text = _follow(ctx, proc, log, title, sleep, timeout, commands, steps, weights)
+            text = _follow(ctx, proc, log, title + (SLOW_TITLE if slow else ""), sleep, timeout, commands, steps,
+                           weights)
         except MtkFailed:
             # The output so far tells why (e2e run 7: a USB pull was reported as "didn't reach BROM").
             try:
@@ -266,7 +295,11 @@ def run_in_brom(ctx, commands: list[str], *, cwd: Path, title: str, prompt: str 
         if "error: " in text and "usage:" in text:
             # mtkclient refused the command line itself: retrying can't help.
             raise MtkFailed("mtkclient didn't accept its command. Please report this, with the log.")
-        reason = why_failed(text)
+        if not slow and crashed_at_reconnect(proc.returncode, text):
+            ctx.state[SLOW_USB] = True
+            reason = SLOW_REASON
+        else:
+            reason = why_failed(text)
         if logger:
             logger.info("BROM attempt %d of %d failed: %s", attempt, TRIES, reason)
         if attempt == TRIES:

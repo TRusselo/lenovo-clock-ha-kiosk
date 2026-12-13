@@ -168,3 +168,18 @@ Evidence labels: **Observed** (read on a real clock or its backup), **Reported**
   saved network won't join. **Observed.**
 - A factory reset while online unlinks the clock from Google on Google's side; a restore can't relink it.
   **Observed.**
+
+## Issue 16 (2026-12-13): mtkclient crashes at the high-speed switch on Windows
+
+- Windows 10 (19044), lck 0.1.9, UsbDk found and in use (`libusb_set_option` returned 0). The handshake, the
+  kamakiri payload, both DA stages and the eMMC info all worked. Then, right after "Reconnecting to stage2 with
+  higher speed", mtkclient exited with 3221225477 (`0xC0000005`, access violation) about 7 s in, on all five
+  tries and again on a second run. The reporter had given `0E8D 2001` WinUSB with Zadig. **Observed** (from the log).
+- Device Manager then showed a "UsbDk device" under Other devices with code 45 (not connected). **Observed**
+  (screenshot).
+- At that point mtkclient's `close(reset=True)` resets the device, then frees its libusb handle after the device
+  has gone. Other programs crash in `libusb_close` with the same `0xC0000005` once their device has left the bus
+  (f4exb/sdrangel issue 3248). That this is the crash here is a **Guess**: no Windows debugger run.
+- mtkclient's `--noreconnect` skips the switch, so no reset and no close happen. It must go before `multi`
+  (`multi`'s sub-parser doesn't know it) and after a single command (its sub-parser resets it to off otherwise):
+  checked with argparse, not on a clock. Full-speed timing is a **Guess** (2 to 3 hours for the whole disk).

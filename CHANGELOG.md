@@ -17,6 +17,12 @@ What changed for people converting a clock. Newest first.
   installed from its repository, so it's always the newest release and Kiosk Satellite offers its updates, and
   setup allows Kiosk Satellite root in Magisk, which the plugin needs. Clocks set up earlier: the README's
   [install button](README.md#extra-touch-and-motion-gestures).
+- **mtkclient crashing at the high-speed switch no longer ends the backup** ([issue
+  16](https://github.com/TRusselo/lenovo-clock-ha-kiosk/issues/16), Windows 10 with UsbDk working). Every try
+  stopped 7 seconds in: mtkclient itself crashed (Windows error `0xC0000005`) right after "Reconnecting to stage2
+  with higher speed". When that happens, the next try skips the switch (mtkclient's `--noreconnect`), and so does
+  every later BROM job in the same run. It works the same, at full-speed USB instead of high-speed, so it takes
+  several times longer. Nothing is written to the clock before the switch. [drivers.md](docs/drivers.md#if-the-backup-stops-at-0)
 
 Docs only, from the issues so far:
 - The README and the Windows and Mac guides say testers have converted clocks on all three systems, and that
