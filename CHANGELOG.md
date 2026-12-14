@@ -2,7 +2,7 @@
 
 What changed for people converting a clock. Newest first.
 
-## Unreleased
+## 0.1.12 (2026-12-14)
 
 - **Cast no longer covers Magisk.** On some clocks Cast's setup screen ("Updating 0%") came back over Magisk
   within a second, so its buttons couldn't be tapped ([#10](https://github.com/TRusselo/lenovo-clock-ha-kiosk/issues/10)).
@@ -33,6 +33,7 @@ What changed for people converting a clock. Newest first.
   the clock is probably in fastboot mode and needs Google's USB driver, and the log lists Windows' fastboot
   devices too. [drivers.md](docs/drivers.md#windows)
 - The version in the log and `lck --version` had stayed at 0.1.9 through v0.1.10 and v0.1.11; it now matches.
+  Release builds now take their version from the release tag, so it can't fall behind again.
 
 Docs only, from the issues so far:
 - The README and the Windows and Mac guides say testers have converted clocks on all three systems, and that
