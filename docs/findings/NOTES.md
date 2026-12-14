@@ -182,4 +182,26 @@ Evidence labels: **Observed** (read on a real clock or its backup), **Reported**
   (f4exb/sdrangel issue 3248). That this is the crash here is a **Guess**: no Windows debugger run.
 - mtkclient's `--noreconnect` skips the switch, so no reset and no close happen. It must go before `multi`
   (`multi`'s sub-parser doesn't know it) and after a single command (its sub-parser resets it to off otherwise):
-  checked with argparse, not on a clock. Full-speed timing is a **Guess** (2 to 3 hours for the whole disk).
+  checked with argparse, not on a clock. Full-speed timing: see the second log below.
+
+## Issue 16, second log (2026-12-14): full-speed backup, the held clock, fastboot on Windows
+
+- Release v0.1.11 on the same Windows 10 PC. Try 1 crashed at "Reconnecting to stage2" as before, and the next
+  tries ran with `--noreconnect`. The whole-disk backup (0x1d2000000 bytes, about 7.3 GiB) then read at 756 KB/s and took 3 h 3 min; boot1
+  and boot2 read at 640 to 760 KB/s. **Observed** (from the log). So the slow path takes about 3 hours.
+- Tries 2 to 4 each ended about 1.5 s after mtkclient started, exit 0, with only "DaHandler - Please disconnect,
+  start mtkclient and reconnect." The clock was still held by the crashed try's download agent, and the tool
+  never asked for the unplug: on Windows its USB watcher didn't see the held clock. Try 5 worked, likely because
+  it had been unplugged by then. **Observed** (the log); why the watcher missed it is a **Guess**, by analogy with
+  issue 5. Try 4's "Connected." was said with only that line from mtkclient: the watcher likely saw `0E8D 2001`
+  for a moment. **Guess**.
+- Fix: that line no longer uses up a try. The tool asks for the unplug once, then starts mtkclient again every 2 s,
+  without logging each run, until it no longer says so (20 minutes at most). After a crash at the switch, it asks
+  for the unplug before the next try.
+- Then, waiting for fastboot, the tool said "went past BROM and started normally" about ten times in 15 minutes:
+  BROM showed, then nothing on USB. Issue 5 showed the watcher (libusb on Windows) doesn't list a device with no
+  driver. So the clock was most likely in LK fastboot (`0BB4 0C01`, dark screen) without Google's USB driver.
+  **Guess**: the log has no device list from that moment. On Windows the tool now says so instead, points at the
+  driver, and logs what Windows knows about `VID_0E8D` and `VID_0BB4` devices.
+- The log's header said "lck 0.1.9" on release v0.1.11: the version in `lck/__init__.py` and `pyproject.toml`
+  wasn't bumped for v0.1.10 or v0.1.11. **Observed**.

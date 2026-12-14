@@ -193,13 +193,13 @@ class SpawnRunner(FakeRunner):
         self.procs = procs
         self.spawned = []
 
-    def spawn(self, args, *, out_file, cwd=None, env=None):
+    def spawn(self, args, *, out_file, cwd=None, env=None, quiet=False):
         self.spawned.append([str(a) for a in args])
         p = self.procs.pop(0)
         Path(out_file).write_text(p.text)
         return p
 
-    def finished(self, proc):
+    def finished(self, proc, quiet=False):
         return proc.text
 
 
@@ -551,9 +551,8 @@ def test_a_clock_leaving_a_mode_isnt_a_permission_problem():
         detect(scan=lambda: [(Mode.BROM, 1, 2)], access=lambda b, a: False, sleep=lambda s: None)
 
 
-def _fastboot_wait(tmp_path, seq):
+def _fastboot_wait(tmp_path, seq, **state):
     """seq: (seconds, modes) pairs, one per poll."""
-    import itertools
     polls = iter(seq)
     now = [0]
 
@@ -562,7 +561,7 @@ def _fastboot_wait(tmp_path, seq):
         now[0] = secs
         return modes
     ui = FakeUI()
-    c = ctx_for(tmp_path, ui=ui, detect=detect)
+    c = ctx_for(tmp_path, ui=ui, detect=detect, **state)
     wait_for_mode(Mode.FASTBOOT, c, prompt="Hold VOLUME UP", sleep=lambda s: None, clock=lambda: now[0])
     return ui
 
@@ -578,6 +577,31 @@ def test_brom_then_nothing_for_long_says_it_started_normally(tmp_path):
     ui = _fastboot_wait(tmp_path, [(0, []), (0, []), (3, [Mode.BROM]), (6, []), (12, []), (19, []), (25, []),
                                    (40, [Mode.FASTBOOT])])
     assert sum("started normally" in l for l in ui.lines) == 1
+    assert not any("driver" in l for l in ui.lines)
+
+
+class _Log:
+    def __init__(self):
+        self.lines = []
+
+    def info(self, fmt, *args):
+        self.lines.append(fmt % args if args else fmt)
+
+
+def test_on_windows_brom_then_nothing_points_at_the_fastboot_driver(tmp_path):
+    # Issue 16: 15 minutes of "went past BROM and started normally" on Windows, with the screen dark: most likely
+    # LK fastboot with no driver, which Windows' watcher can't list (as 0E8D:2001 in issue 5).
+    runner = FakeRunner({("/enum-devices", "/ids"): Result(0, "Instance ID: USB\\VID_0BB4&PID_0C01\\1\n"
+                                                              "Problem Code: 28\n")})
+    log = _Log()
+    seq = [(0, []), (3, [Mode.BROM]), (19, []), (25, []), (30, [Mode.BROM]), (50, []), (60, [Mode.FASTBOOT])]
+    ui = _fastboot_wait(tmp_path, seq, platform="win32", log=log, runner=runner)
+    said = [l for l in ui.lines if "Nothing on USB since BROM" in l]
+    assert len(said) == 2
+    assert "Google's USB driver" in said[0] and "docs/drivers.md" in said[0]
+    assert not any("went past BROM" in l for l in ui.lines)
+    # What Windows knows about the clock goes in the log, once per wait.
+    assert sum("PID_0C01" in l for l in log.lines) == 1
 
 
 def test_a_resumed_root_step_doesnt_patch_or_flash_again(tmp_path, monkeypatch):

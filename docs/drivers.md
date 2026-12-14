@@ -45,7 +45,10 @@ shows the same thing: in BROM mode the clock is a MediaTek device (USB ID `0E8D 
 Device (COM…)** under **Ports**.
 
 **Fastboot (unlocking and flashing): Google's USB driver.** The clock stays in fastboot mode until it's unplugged,
-so there's time to attach it. Windows doesn't know the clock's fastboot ID, so the driver is picked by hand:
+so there's time to attach it. Until it has this driver, the tool can't see the clock in fastboot mode at all: it
+shows "Clock mode: none", and after BROM it says "Nothing on USB since BROM". So if the screen stays dark after
+10 seconds of VOLUME UP, leave the clock as it is and install the driver now; the tool finds it once the driver is
+in. Windows doesn't know the clock's fastboot ID, so the driver is picked by hand:
 1. Download the [Google USB Driver](https://developer.android.com/studio/run/win-usb) and unzip it.
 2. Put the clock in fastboot mode (the tool tells you how; the screen stays dark).
 3. Open **Device Manager**, right-click the unknown device (often under **Other devices**), and choose **Update
@@ -70,7 +73,12 @@ come back after that switch, the tool stops after about a minute and a half and 
 **If mtkclient stops 7 seconds in instead,** right after "Reconnecting to stage2 with higher speed" (issue 16:
 it crashed, with Windows error `0xC0000005` in the log), the tool tries again without the switch, by itself. The
 clock then stays at the slower full-speed USB for every BROM job in that run: it all works, but takes several
-times longer (the whole-disk backup could take 2 to 3 hours; an estimate, not yet timed).
+times longer: the whole-disk backup takes about 3 hours (3 h 3 min on issue 16's PC, at 756 KB/s).
+
+The crashed try leaves the clock held, so the tool asks for an unplug before the next one. Windows may not see
+the held clock, so the tool starts mtkclient again every 2 seconds until it no longer says "Please disconnect,
+start mtkclient and reconnect", then shows the steps for BROM mode once more. Waiting like this doesn't use up
+any of the 5 tries.
 
 Nothing is written to the clock before this point.
 

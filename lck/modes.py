@@ -15,7 +15,7 @@ from pathlib import Path
 import time
 from enum import Enum
 
-from lck import doc
+from lck import doc, windrivers
 
 
 class Mode(Enum):
@@ -177,6 +177,7 @@ def wait_for_mode(target: Mode, ctx, *, prompt: str, timeout: float = 180,
     ui.physical(prompt)
     start, last, hinted, wrong = clock(), None, False, None
     brom_seen = None          # when BROM was last seen, in a wait for fastboot
+    logged = False            # Windows' USB devices are in the log (once per wait)
     while True:
         mode = current(ctx)
         if target == Mode.FASTBOOT and mode == Mode.BROM:
@@ -187,7 +188,16 @@ def wait_for_mode(target: Mode, ctx, *, prompt: str, timeout: float = 180,
             # between BROM and fastboot, but this long means the buttons were let go on the way and
             # the clock started normally. Once Android runs, its USB shows nothing at all.
             ui.redraw()
-            ui.say(STARTED_NORMALLY)
+            if windrivers.is_windows(ctx.state.get("platform")):
+                # On Windows the watcher can't list a device that has no driver (issue 5: "none" for a
+                # 0E8D:2001 with code 28), so LK fastboot without Google's driver looks the same as a normal
+                # start (issue 16: 15 minutes of "started normally"). What Windows knows goes in the log.
+                ui.say(FASTBOOT_NO_DRIVER)
+                if not logged:
+                    windrivers.log_usb_devices(ctx, ctx.state.get("platform"))
+                    logged = True
+            else:
+                ui.say(STARTED_NORMALLY)
             ui.physical(prompt)
             brom_seen = None
         if mode.value != last:
@@ -235,6 +245,11 @@ POWER_CYCLE = ("To start the clock normally: unplug the clock's round power plug
 STARTED_AFTER = 15         # seconds with nothing on USB after BROM, in a fastboot wait
 STARTED_NORMALLY = ("The clock went past BROM and started normally: the buttons were let go too soon, and once "
                     "Android runs, the clock's USB shows nothing. Try again, holding VOLUME UP the whole time:")
+FASTBOOT_NO_DRIVER = ("Nothing on USB since BROM. If the clock's screen is still dark, it's probably in fastboot "
+                      "mode and Windows has no driver for it yet, so the tool can't see it. Leave it as it is and "
+                      "give it Google's USB driver now (see " + doc("docs/drivers.md", "Windows") + "); the tool "
+                      "finds it once the driver is in. If the screen lit up, the clock started normally: try "
+                      "again, holding VOLUME UP the whole time:")
 IN_A_MODE = ("The clock is still in {mode} mode, with its screen dark. To start the clock normally: Unplug "
              "its round power plug and plug it back in, holding no buttons.")
 
