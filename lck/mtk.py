@@ -154,9 +154,10 @@ def reconnect_pending(text: str) -> bool:
 ACCESS_VIOLATION = (0xC0000005, 0xC0000005 - (1 << 32))     # how Windows reports it: unsigned, or signed
 SLOW_USB = "noreconnect"       # ctx.state key: this run keeps every BROM session off high-speed USB
 SLOW_TITLE = " (slow USB: it takes several times longer)"
-SLOW_REASON = ("mtkclient crashed while it switched the clock to high-speed USB, a known problem on some Windows "
+# Timed in issue 16's second log: the whole-disk backup read at 756 KB/s and took 3 h 3 min.
+SLOW_REASON = ("mtkclient crashed while it switched the clock to high-speed USB, which happens on some Windows "
                "PCs. Nothing was written. From now on the tool skips that switch: everything still works, but "
-               "each BROM job takes several times longer (the whole-disk backup could take 2 to 3 hours)")
+               "each BROM job takes several times longer (the whole-disk backup takes about 3 hours)")
 
 
 def crashed_at_reconnect(code, text: str) -> bool:
@@ -203,6 +204,18 @@ NEXT_SESSION = ("Now unplug the clock's round power plug: it goes into BROM mode
                 "3 seconds, then do the steps below.")
 STALE = ("The clock is still held by the last try. Unplug its round power plug, wait 3 seconds, then do the "
          "steps below.")
+
+# Issue 16 (second log): after mtkclient crashed, the clock stayed held by that session's download agent, and
+# Windows' watcher didn't see it, so the tool never asked for the unplug. Each next try ended within 1.5 s with only
+# this line, and used up one of the tries. Only unplugging frees the clock.
+HELD = "Please disconnect, start mtkclient and reconnect"
+WAITING = "Waiting for PreLoader VCOM"   # mtkclient's first word when the clock is free: it waits for BROM
+HELD_RETRY = 2                 # seconds between starts of mtkclient while the clock is held
+WAITING_AFTER = 8              # still running this long, without HELD: the clock is free
+HELD_CAP = 20 * 60
+HELD_TIMEOUT = ("The clock stayed held by an earlier mtkclient session for 20 minutes: it wasn't unplugged. "
+                "Unplug the clock's round power plug, wait 3 seconds, and run the same command again. Nothing "
+                "was written to the clock.")
 
 
 def why_failed(text: str) -> str:
@@ -263,18 +276,29 @@ def run_in_brom(ctx, commands: list[str], *, cwd: Path, title: str, prompt: str 
     cwd.mkdir(parents=True, exist_ok=True)
     base = [*_python(ctx), "-c", MTK_SHIM, script(ctx)]
     logger = ctx.state.get("log")
-    for attempt in range(1, TRIES + 1):
-        # The first try may follow a session that ended normally (restore reads, then writes): its
-        # own words then (e2e run 7: "still held by the last try" read as a failure).
-        message = held_message if attempt == 1 else STALE
-        unplugged = release_stale(ctx, sleep, message)
-        # Its own words already said what this session is for: the plain steps then, not "BROM mode again,
-        # this time to write" a second time (review of the run 7 fixes).
-        steps = BROM_PROMPT if unplugged and message is not STALE else prompt
-        log = cwd / "mtk-output.txt"
+    log = cwd / "mtk-output.txt"
+    attempt = 1
+    held = False          # the clock is still held by an earlier session: wait for the unplug first
+    stale_shown = False   # the unplug was asked for already: once is enough
+    while True:
         slow = bool(ctx.state.get(SLOW_USB))
         args = [*base, *command_line(commands, slow)]
-        proc = ctx.runner.spawn(args, out_file=log, cwd=cwd, env=helper_env(ctx.paths.cache))
+        if held:
+            # mtkclient itself is the only one that sees the held clock on Windows: start it again until it no
+            # longer says so. That free session then waits for BROM, as on a first try.
+            proc = _until_unplugged(ctx, args, log, cwd, sleep)
+            held = False
+            steps = prompt
+        else:
+            # The first try may follow a session that ended normally (restore reads, then writes): its
+            # own words then (e2e run 7: "still held by the last try" read as a failure).
+            message = held_message if attempt == 1 else STALE
+            unplugged = release_stale(ctx, sleep, message)
+            stale_shown = unplugged
+            # Its own words already said what this session is for: the plain steps then, not "BROM mode again,
+            # this time to write" a second time (review of the run 7 fixes).
+            steps = BROM_PROMPT if unplugged and message is not STALE else prompt
+            proc = ctx.runner.spawn(args, out_file=log, cwd=cwd, env=helper_env(ctx.paths.cache))
         try:
             ctx.ui.physical(steps)
             ctx.ui.status("waiting for BROM")
@@ -295,7 +319,19 @@ def run_in_brom(ctx, commands: list[str], *, cwd: Path, title: str, prompt: str 
         if "error: " in text and "usage:" in text:
             # mtkclient refused the command line itself: retrying can't help.
             raise MtkFailed("mtkclient didn't accept its command. Please report this, with the log.")
-        if not slow and crashed_at_reconnect(proc.returncode, text):
+        if HELD in text:
+            # Not a try: the clock was never free for this one (issue 16).
+            if logger:
+                logger.info("BROM attempt %d of %d: the clock is still held by an earlier mtkclient session",
+                            attempt, TRIES)
+            if not stale_shown:
+                ctx.ui.redraw()
+                ctx.ui.physical(STALE)
+                stale_shown = True
+            held = True
+            continue
+        crashed = not slow and crashed_at_reconnect(proc.returncode, text)
+        if crashed:
             ctx.state[SLOW_USB] = True
             reason = SLOW_REASON
         else:
@@ -307,7 +343,46 @@ def run_in_brom(ctx, commands: list[str], *, cwd: Path, title: str, prompt: str 
                             "lines of its output are in the log.")
         ctx.ui.redraw()       # a fresh screen: no old "Clock mode" lines (e2e run 6)
         ctx.ui.keep(f"That didn't take: {reason}. Try {attempt + 1} of {TRIES}, from the start:")
-    raise AssertionError("unreachable")
+        attempt += 1
+        if crashed:
+            # The crashed session leaves the clock held, and Windows' watcher may not see it (issue 16): ask for
+            # the unplug now, then wait for it as for a held clock.
+            ctx.ui.physical(STALE)
+            stale_shown = held = True
+
+
+def _until_unplugged(ctx, args, log: Path, cwd: Path, sleep):
+    """Start mtkclient every HELD_RETRY seconds, quietly, while it says the clock is held, and return the first
+    session that doesn't: the clock was unplugged, and it waits for BROM. MtkFailed after HELD_CAP."""
+    logger = ctx.state.get("log")
+    if logger:
+        logger.info("Waiting for the held clock to be unplugged: starting mtkclient again every %d s until it no "
+                    "longer says \"%s\" (these runs aren't logged)", HELD_RETRY, HELD)
+    start = time.monotonic()
+    starts = 0
+    with ctx.ui.busy("Waiting for the clock's power to be unplugged") as job:
+        while True:
+            starts += 1
+            proc = ctx.runner.spawn(args, out_file=log, cwd=cwd, env=helper_env(ctx.paths.cache), quiet=True)
+            began = time.monotonic()
+            try:
+                while (proc.poll() is None and WAITING not in _read(log)
+                       and time.monotonic() - began < WAITING_AFTER):
+                    sleep(0.25)
+            except BaseException:
+                stop(proc)
+                ctx.runner.finished(proc, quiet=True)
+                raise
+            if proc.poll() is None or HELD not in _read(log):
+                job.done("The clock is unplugged")
+                if logger:
+                    logger.info("The clock is free after %d starts of mtkclient: $ %s", starts,
+                                " ".join(str(a) for a in args[args.index(MTK_SHIM) + 2:]))
+                return proc
+            ctx.runner.finished(proc, quiet=True)
+            if time.monotonic() - start >= HELD_CAP:
+                raise MtkFailed(HELD_TIMEOUT)
+            sleep(HELD_RETRY)
 
 
 def _guarded(ctx, sleep, seconds, state) -> None:

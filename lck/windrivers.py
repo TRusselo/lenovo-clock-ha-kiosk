@@ -15,6 +15,7 @@ from pathlib import Path
 from lck import doc
 
 SKIP_ENV = "LCK_SKIP_USBDK_CHECK"
+VENDORS = ("VID_0E8D", "VID_0BB4")
 USBDK_MISSING = ("Windows needs the UsbDk driver to reach the clock in BROM mode (for the backup and the "
                  "restore), and it isn't installed on this computer. Install it once, as in "
                  + doc("docs/drivers.md", "Windows") + ": download the 64-bit .msi from "
@@ -77,8 +78,9 @@ def check_brom_driver(ctx, platform: str | None = None, dll=None) -> None:
 
 
 def log_usb_devices(ctx, platform: str | None = None) -> None:
-    """Into the run log: what Windows knows about MediaTek USB devices (the clock in BROM and the
-    preloader), connected now or seen before, with the driver each one has. For a report."""
+    """Into the run log: what Windows knows about the clock's USB devices (MediaTek's: BROM, the
+    preloader, the download agent; and LK fastboot's 0BB4), connected now or seen before, with the
+    driver each one has. For a report."""
     logger = ctx.state.get("log")
     if not is_windows(platform) or logger is None:
         return
@@ -88,10 +90,12 @@ def log_usb_devices(ctx, platform: str | None = None) -> None:
         logger.info("pnputil didn't run: %s", e)
         return
     blocks = mediatek_devices(r.out)
-    logger.info("Windows' MediaTek USB devices (VID_0E8D):\n%s", "\n\n".join(blocks) if blocks else "(none)")
+    logger.info("Windows' clock USB devices (VID_0E8D MediaTek, VID_0BB4 fastboot):\n%s",
+                "\n\n".join(blocks) if blocks else "(none)")
 
 
 def mediatek_devices(text: str) -> list[str]:
-    """pnputil's device blocks (separated by blank lines) that name VID_0E8D."""
+    """pnputil's device blocks (separated by blank lines) that name VID_0E8D (MediaTek) or VID_0BB4 (LK's
+    fastboot, 0BB4:0C01)."""
     blocks = [b.strip() for b in text.replace("\r\n", "\n").split("\n\n")]
-    return [b for b in blocks if "VID_0E8D" in b.upper()]
+    return [b for b in blocks if any(v in b.upper() for v in VENDORS)]

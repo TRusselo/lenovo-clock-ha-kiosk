@@ -42,12 +42,14 @@ class RealRunner:
             raise CommandFailed(args, result)
         return result
 
-    def spawn(self, args, *, out_file, cwd=None, env=None):
+    def spawn(self, args, *, out_file, cwd=None, env=None, quiet=False):
         """Start a long command in the background (mtkclient, which must already be
         waiting when the clock enters BROM), its output going to out_file. The caller
-        polls it, and calls finished() when it ends, to put the output in the run log."""
+        polls it, and calls finished() when it ends, to put the output in the run log.
+        quiet: not in the log (mtkclient started again and again while a held clock waits
+        to be unplugged: one line each time, not the whole command)."""
         argv = [str(a) for a in args]
-        if self.logger:
+        if self.logger and not quiet:
             self.logger.info("$ %s", " ".join(argv))
         f = open(out_file, "wb")
         # Its own session: a Ctrl-C in the terminal (often meant as copy) reaches only this tool,
@@ -61,10 +63,10 @@ class RealRunner:
         p.out_file = f
         return p
 
-    def finished(self, proc) -> str:
+    def finished(self, proc, quiet=False) -> str:
         proc.out_file.close()
         text = open(proc.out_file.name, "rb").read().decode("utf-8", "replace")
-        if self.logger:
+        if self.logger and not quiet:
             self.logger.info("exit %s\n%s", proc.returncode, condensed(text))
         return text
 

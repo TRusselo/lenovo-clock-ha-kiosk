@@ -347,3 +347,118 @@ def test_an_ordinary_failure_keeps_high_speed(tmp_path, monkeypatch):
     mtk.run_in_brom(c, ["rf a.bin"], cwd=tmp_path, title="Backing up", sleep=sleep)
     assert not any("--noreconnect" in p for p in runner.spawned)
     assert not c.state.get(mtk.SLOW_USB)
+
+
+# --- the clock still held by an earlier mtkclient session (issue 16, second log) ---
+
+HELD_OUT = "[lck] mtkclient on win32\nDaHandler - Please disconnect, start mtkclient and reconnect.\n"
+FREE_OUT = ("Preloader - Status: Waiting for PreLoader VCOM, please reconnect mobile/iot device to brom mode\n"
+            + mtk.CONNECTED + "\nDumped a.bin\n")
+
+
+def _held(tmp_path, monkeypatch, procs, detect=lambda: []):
+    """Windows' watcher doesn't see the held clock (issue 16): detect shows nothing."""
+    monkeypatch.setattr(mtk, "_python", lambda ctx: ["python"])
+    monkeypatch.setattr(mtk, "script", lambda ctx: Path("mtk.py"))
+    monkeypatch.setattr(windrivers, "check_brom_driver", lambda *a, **k: None)
+    now = [0.0]
+    monkeypatch.setattr(mtk.time, "monotonic", lambda: now[0])
+    runner = SpawnRunner(procs)
+    spawned_at = []
+    spawn = runner.spawn
+
+    def timed_spawn(*a, **k):
+        spawned_at.append(now[0])
+        return spawn(*a, **k)
+    runner.spawn = timed_spawn
+    ui = FakeUI()
+    log = Logger()
+    c = ctx_for(tmp_path, runner=runner, ui=ui, detect=detect, platform="win32", log=log)
+    return c, runner, ui, log, spawned_at, (lambda s: now.__setitem__(0, now[0] + s))
+
+
+def test_a_held_clock_doesnt_use_up_the_tries(tmp_path, monkeypatch):
+    # Issue 16: tries 2 to 4 each ended in 1.5 s with only "Please disconnect, start mtkclient and reconnect".
+    procs = [FakeProc([], 0, HELD_OUT, None) for _ in range(mtk.TRIES + 2)] + [FakeProc([True] * 8, 0, FREE_OUT, None)]
+    c, runner, ui, log, spawned_at, sleep = _held(tmp_path, monkeypatch, procs)
+    text = mtk.run_in_brom(c, ["rf a.bin"], cwd=tmp_path, title="Backing up", sleep=sleep)
+    assert "Dumped" in text
+    assert len(runner.spawned) == mtk.TRIES + 3
+    assert sum(l == f"[physical] {mtk.STALE}" for l in ui.lines) == 1
+    assert not any("That didn't take" in l for l in ui.lines)
+    # The relaunches are silent, about 2 seconds apart, and then the steps come once more, after the unplug ask.
+    relaunches = spawned_at[1:]
+    assert all(b - a >= mtk.HELD_RETRY for a, b in zip(relaunches, relaunches[1:]))
+    stale = ui.lines.index(f"[physical] {mtk.STALE}")
+    assert f"[physical] {mtk.BROM_PROMPT}" in ui.lines[stale + 1:]
+    assert not any("Found BROM" in l for l in ui.lines[stale:])
+    assert any("still held" in l for l in log.lines)
+
+
+def test_a_held_clock_never_unplugged_gives_up_with_a_clear_message(tmp_path, monkeypatch):
+    monkeypatch.setattr(mtk, "HELD_CAP", 60)
+    procs = [FakeProc([], 0, HELD_OUT, None) for _ in range(200)]
+    c, runner, ui, log, spawned_at, sleep = _held(tmp_path, monkeypatch, procs)
+    with pytest.raises(mtk.MtkFailed) as e:
+        mtk.run_in_brom(c, ["rf a.bin"], cwd=tmp_path, title="Backing up", sleep=sleep)
+    assert "unplug" in str(e.value).lower() and "Nothing was written" in str(e.value)
+    assert len(runner.spawned) < 60
+
+
+def test_the_held_relaunches_ignore_a_blip_of_the_download_agent(tmp_path, monkeypatch):
+    # Issue 16 try 4: the watcher saw 0E8D:2001 for a moment and the tool said "Connected." to a held clock.
+    procs = [FakeProc([], 0, HELD_OUT, None), FakeProc([True] * 4, 0, HELD_OUT, None),
+             FakeProc([True] * 8, 0, FREE_OUT, None)]
+    c, runner, ui, log, spawned_at, sleep = _held(tmp_path, monkeypatch, procs)
+    c.state["detect"] = lambda: [Mode.DA] if len(runner.spawned) == 2 else []
+    mtk.run_in_brom(c, ["rf a.bin"], cwd=tmp_path, title="Backing up", sleep=sleep)
+    assert sum(l == f"[physical] {mtk.STALE}" for l in ui.lines) == 1
+    assert sum("Connected." in l for l in ui.lines) == 1
+
+
+def test_after_a_crash_at_the_switch_the_unplug_comes_first(tmp_path, monkeypatch):
+    # The crashed session leaves the clock held: say so before the next try, and only once.
+    procs = [FakeProc([True] * 8, 3221225477, STALLED, None), FakeProc([], 0, HELD_OUT, None),
+             FakeProc([], 0, HELD_OUT, None), FakeProc([True] * 8, 0, FREE_OUT, None)]
+    c, runner, ui, log, spawned_at, sleep = _held(tmp_path, monkeypatch, procs)
+    mtk.run_in_brom(c, ["rf a.bin"], cwd=tmp_path, title="Backing up", sleep=sleep)
+    crash = next(i for i, l in enumerate(ui.lines) if "[keep]" in l and "high-speed USB" in l)
+    stale = ui.lines.index(f"[physical] {mtk.STALE}")
+    assert crash < stale
+    assert sum(l == f"[physical] {mtk.STALE}" for l in ui.lines) == 1
+    assert f"[physical] {mtk.BROM_PROMPT}" in ui.lines[stale + 1:]
+    assert all("--noreconnect" in p for p in runner.spawned[1:])
+
+
+def test_after_a_crash_a_clock_already_unplugged_goes_straight_on(tmp_path, monkeypatch):
+    procs = [FakeProc([True] * 8, 3221225477, STALLED, None), FakeProc([True] * 8, 0, FREE_OUT, None)]
+    c, runner, ui, log, spawned_at, sleep = _held(tmp_path, monkeypatch, procs)
+    assert "Dumped" in mtk.run_in_brom(c, ["rf a.bin"], cwd=tmp_path, title="Backing up", sleep=sleep)
+    stale = ui.lines.index(f"[physical] {mtk.STALE}")
+    assert f"[physical] {mtk.BROM_PROMPT}" in ui.lines[stale + 1:]
+    assert len(runner.spawned) == 2
+
+
+# --- fastboot on Windows without Google's driver (issue 16, second log) -------
+
+def test_windows_lists_fastboot_devices_too():
+    out = textwrap.dedent("""\
+        Instance ID:                USB\\VID_0BB4&PID_0C01\\0123
+        Device Description:         Android
+        Status:                     Problem
+        Problem Code:               28
+
+        Instance ID:                USB\\VID_0E8D&PID_0003\\5&1A2B
+        Driver Name:                usbser.inf
+
+        Instance ID:                USB\\VID_046D&PID_C52B\\6&2
+        """)
+    blocks = windrivers.mediatek_devices(out)
+    assert len(blocks) == 2 and "PID_0C01" in blocks[0] and "Problem Code" in blocks[0]
+
+
+def test_the_log_names_both_usb_vendors(tmp_path):
+    runner = FakeRunner({("/enum-devices", "/ids"): Result(0, "Instance ID: USB\\VID_0BB4&PID_0C01\\1\n")})
+    log = Logger()
+    windrivers.log_usb_devices(ctx_for(tmp_path, runner=runner, log=log), "win32")
+    assert any("VID_0BB4" in l and "PID_0C01" in l for l in log.lines)
