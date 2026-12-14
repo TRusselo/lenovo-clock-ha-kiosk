@@ -32,7 +32,7 @@ What changed for people converting a clock. Newest first.
   fastboot mode, and the tool said, again and again, that the clock had started normally. On Windows it now says
   the clock is probably in fastboot mode and needs Google's USB driver, and the log lists Windows' fastboot
   devices too. [drivers.md](docs/drivers.md#windows)
-- The version the tool reports (`lck --version` and the log) is 0.1.11 again: it still said 0.1.9.
+- The version in the log and `lck --version` had stayed at 0.1.9 through v0.1.10 and v0.1.11; it now matches.
 
 Docs only, from the issues so far:
 - The README and the Windows and Mac guides say testers have converted clocks on all three systems, and that
